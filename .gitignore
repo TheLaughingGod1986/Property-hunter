@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+.eggs/
+venv/
+.venv/
+
+# Environment
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Docker
+docker-compose.override.yml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# PostgreSQL data
+pgdata/
+
+# iOS
+ios/PropertyEngineApp.xcodeproj/project.xcworkspace/xcuserdata/
+ios/PropertyEngineApp.xcodeproj/xcuserdata/
+ios/*.xcuserstate
+ios/DerivedData/
+ios/build/
+
+# Test
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Alembic
+alembic/versions/__pycache__/
