@@ -39,13 +39,15 @@
 ---
 
 ## Phase 2 — Subscription & Entitlements
-- [ ] Stripe integration
-- [ ] Webhook validation
-- [ ] Entitlement middleware
-- [ ] Subscription states (active/cancelled/grace)
-- [ ] iOS: Paywall screen
-- [ ] iOS: Upgrade prompts
-- [ ] iOS: Manage subscription
+- [x] Stripe integration (checkout sessions, customer portal)
+- [x] Webhook validation (signature verification)
+- [x] Entitlement middleware (`require_paid` dependency)
+- [x] Subscription states (active/cancelled/grace via webhook events)
+- [x] CSV export endpoint (paid-only)
+- [x] iOS: Paywall screen with feature list
+- [x] iOS: Upgrade prompts in settings
+- [x] iOS: Manage subscription link
+- [x] 7 subscription/entitlement tests
 
 **Verification:** Stripe test events pass, full subscription lifecycle works.
 
