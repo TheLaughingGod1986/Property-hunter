@@ -11,6 +11,7 @@ from app.core.config import get_settings
 from app.core.deps import get_current_user
 from app.db.session import get_session
 from app.models.collaboration import AuditLog
+from app.models.price_history import PriceChange
 from app.models.property import AnalysisSnapshot, Property, PropertyStatus
 from app.models.user import SubscriptionTier, User
 from app.schemas.property import (
@@ -138,10 +139,23 @@ async def update_property(
     value_override = update_data.pop("estimated_value_override", None)
 
     old_status = prop.status
+    old_price = prop.asking_price
     for key, value in update_data.items():
         if key == "postcode" and value:
             value = value.strip().upper()
         setattr(prop, key, value)
+
+    # Track price changes
+    if "asking_price" in update_data and prop.asking_price != old_price:
+        from decimal import Decimal
+        change_pct = (float(prop.asking_price) - float(old_price)) / float(old_price) * 100
+        price_change = PriceChange(
+            property_id=prop.id,
+            old_price=old_price,
+            new_price=prop.asking_price,
+            change_pct=Decimal(str(round(change_pct, 2))),
+        )
+        session.add(price_change)
 
     if any(k in update_data for k in ("asking_price", "bedrooms", "postcode")) or rent_override or value_override:
         re_analyse = True

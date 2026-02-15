@@ -73,11 +73,14 @@
 ---
 
 ## Phase 4 — Intelligence Enhancements
-- [ ] Area price-per-bedroom heuristic
-- [ ] Comparable proxy logic
-- [ ] Over/under visual indicator
-- [ ] Manual price change tracking
-- [ ] Optional licensed risk index
-- [ ] Optional widgets
+- [x] Area price-per-bedroom heuristic
+- [x] Comparable proxy logic (area stats from stored properties)
+- [x] Over/under visual indicator (price position endpoint)
+- [x] Manual price change tracking (auto-recorded on update)
+- [x] Price history endpoint
+- [x] Area intelligence endpoint (count, avg, min, max, ppb)
+- [x] 6 intelligence tests (65 total, all passing)
+- [ ] Optional licensed risk index (future)
+- [ ] Optional widgets (future)
 
 **Verification:** Enhanced scoring is accurate and explainable.

@@ -14,6 +14,7 @@ from app.main import app as fastapi_app
 from app.models.user import User, SubscriptionTier
 from app.models.property import Property, AnalysisSnapshot  # noqa: F401
 from app.models.collaboration import Group, Membership, PropertyRating, PropertyPhoto, AuditLog  # noqa: F401
+from app.models.price_history import PriceChange  # noqa: F401
 
 TEST_DB_URL = "sqlite+aiosqlite://"
 

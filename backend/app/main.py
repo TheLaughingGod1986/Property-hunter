@@ -10,6 +10,7 @@ from app.core.config import get_settings
 import app.models.user  # noqa: F401
 import app.models.property  # noqa: F401
 import app.models.collaboration  # noqa: F401
+import app.models.price_history  # noqa: F401
 
 settings = get_settings()
 
