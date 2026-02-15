@@ -16,21 +16,23 @@
 ---
 
 ## Phase 1 — Core MVP (Single User + Analysis Engine)
-- [ ] User model + auth (register/login/refresh)
-- [ ] Property model + CRUD endpoints
-- [ ] Status enum (Watching → Completed)
-- [ ] Analysis snapshot model
-- [ ] Scoring engine (yield, discount, growth, confidence)
-- [ ] Free-tier enforcement (3 properties, 3-week retention)
-- [ ] Unit tests for scoring logic
-- [ ] API tests for property CRUD
-- [ ] Free-tier enforcement tests
-- [ ] iOS: Auth screens
-- [ ] iOS: Property list + detail
-- [ ] iOS: Add property screen
-- [ ] iOS: Score breakdown card
-- [ ] iOS: Status filtering
-- [ ] SCORING.md documentation
+- [x] User model + auth (register/login/refresh)
+- [x] Property model + CRUD endpoints
+- [x] Status enum (Watching → Completed)
+- [x] Analysis snapshot model
+- [x] Scoring engine (yield, discount, growth, confidence)
+- [x] Free-tier enforcement (3 properties, 3-week retention)
+- [x] Unit tests for scoring logic (19 tests)
+- [x] API tests for property CRUD (10 tests)
+- [x] Free-tier enforcement tests (3 tests)
+- [x] Auth endpoint tests (6 tests)
+- [x] iOS: Auth screens
+- [x] iOS: Property list + detail
+- [x] iOS: Add property screen
+- [x] iOS: Score breakdown card
+- [x] iOS: Status filtering
+- [x] SCORING.md documentation
+- [x] Postcode validation service (Postcodes.io)
 
 **Verification:** All tests pass, scoring is explainable, free-tier limits enforced.
 
