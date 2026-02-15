@@ -9,6 +9,7 @@ from app.core.config import get_settings
 # Import models so SQLModel.metadata picks them up
 import app.models.user  # noqa: F401
 import app.models.property  # noqa: F401
+import app.models.collaboration  # noqa: F401
 
 settings = get_settings()
 

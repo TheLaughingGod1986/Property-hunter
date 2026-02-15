@@ -54,16 +54,19 @@
 ---
 
 ## Phase 3 — Collaboration Layer
-- [ ] Group model
-- [ ] Membership model + roles
-- [ ] Rating system (1-10 + notes)
-- [ ] Alignment score (variance calculation)
-- [ ] Photo upload (S3)
-- [ ] Minimal audit log
-- [ ] iOS: Invite partner
-- [ ] iOS: Shared dashboard
-- [ ] iOS: Ratings + photos
-- [ ] Access control tests
+- [x] Group model + create/get endpoints
+- [x] Membership model + roles (owner/member)
+- [x] Invite by email endpoint
+- [x] Rating system (1-10 + notes, upsert)
+- [x] Alignment score (variance-based, aligned if var <= 2.0)
+- [x] Photo upload endpoint (S3 placeholder, file type validation)
+- [x] Minimal audit log (status changes, ratings, photo uploads)
+- [x] Access control (group members can rate shared properties)
+- [x] iOS: Invite partner view
+- [x] iOS: Rating view with 1-10 selector
+- [x] iOS: Alignment indicator component
+- [x] iOS: Photo gallery view
+- [x] 13 collaboration tests (59 total, all passing)
 
 **Verification:** Multi-user access works, photos upload, alignment scores compute.
 

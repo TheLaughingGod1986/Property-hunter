@@ -10,6 +10,7 @@ from sqlmodel import func, select
 from app.core.config import get_settings
 from app.core.deps import get_current_user
 from app.db.session import get_session
+from app.models.collaboration import AuditLog
 from app.models.property import AnalysisSnapshot, Property, PropertyStatus
 from app.models.user import SubscriptionTier, User
 from app.schemas.property import (
@@ -136,6 +137,7 @@ async def update_property(
     rent_override = update_data.pop("monthly_rent_override", None)
     value_override = update_data.pop("estimated_value_override", None)
 
+    old_status = prop.status
     for key, value in update_data.items():
         if key == "postcode" and value:
             value = value.strip().upper()
@@ -143,6 +145,16 @@ async def update_property(
 
     if any(k in update_data for k in ("asking_price", "bedrooms", "postcode")) or rent_override or value_override:
         re_analyse = True
+
+    # Audit status changes
+    if "status" in update_data and prop.status != old_status:
+        audit = AuditLog(
+            property_id=prop.id,
+            user_id=user.id,
+            action="status_changed",
+            detail=f"{old_status.value} → {prop.status.value}",
+        )
+        session.add(audit)
 
     prop.updated_at = datetime.now(timezone.utc)
     session.add(prop)

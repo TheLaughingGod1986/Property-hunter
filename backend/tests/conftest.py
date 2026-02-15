@@ -13,6 +13,7 @@ from app.db.session import get_session
 from app.main import app as fastapi_app
 from app.models.user import User, SubscriptionTier
 from app.models.property import Property, AnalysisSnapshot  # noqa: F401
+from app.models.collaboration import Group, Membership, PropertyRating, PropertyPhoto, AuditLog  # noqa: F401
 
 TEST_DB_URL = "sqlite+aiosqlite://"
 
@@ -88,4 +89,24 @@ def auth_headers(test_user: User) -> dict:
 @pytest.fixture
 def paid_auth_headers(paid_user: User) -> dict:
     token = create_access_token(paid_user.id)
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest_asyncio.fixture
+async def paid_user_2(session) -> User:
+    user = User(
+        id=uuid.uuid4(),
+        email=f"paid2-{uuid.uuid4().hex[:8]}@example.com",
+        hashed_password=hash_password("testpass123"),
+        subscription_tier=SubscriptionTier.paid,
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+@pytest.fixture
+def paid_auth_headers_2(paid_user_2: User) -> dict:
+    token = create_access_token(paid_user_2.id)
     return {"Authorization": f"Bearer {token}"}
