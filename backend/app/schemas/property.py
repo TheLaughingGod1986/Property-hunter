@@ -17,6 +17,8 @@ class PropertyCreate(BaseModel):
     bedrooms: int = Field(ge=0)
     asking_price: Decimal = Field(gt=0)
     status: PropertyStatus = PropertyStatus.watching
+    days_on_market: Optional[int] = Field(default=None, ge=0)
+    listed_at: Optional[datetime] = None
     # Optional overrides for analysis
     monthly_rent_override: Optional[Decimal] = None
     estimated_value_override: Optional[Decimal] = None
@@ -29,6 +31,8 @@ class PropertyUpdate(BaseModel):
     bedrooms: Optional[int] = Field(default=None, ge=0)
     asking_price: Optional[Decimal] = Field(default=None, gt=0)
     status: Optional[PropertyStatus] = None
+    days_on_market: Optional[int] = Field(default=None, ge=0)
+    listed_at: Optional[datetime] = None
     monthly_rent_override: Optional[Decimal] = None
     estimated_value_override: Optional[Decimal] = None
 
@@ -59,6 +63,8 @@ class PropertyResponse(BaseModel):
     bedrooms: int
     asking_price: Decimal
     status: PropertyStatus
+    days_on_market: Optional[int] = None
+    listed_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
     latest_analysis: Optional[AnalysisSnapshotResponse] = None
@@ -69,3 +75,4 @@ class PropertyResponse(BaseModel):
 class PropertyListResponse(BaseModel):
     properties: list[PropertyResponse]
     total: int
+    best_property_id: Optional[uuid.UUID] = None

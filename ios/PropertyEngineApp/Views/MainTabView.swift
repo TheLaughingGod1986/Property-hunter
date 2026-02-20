@@ -5,13 +5,19 @@ struct MainTabView: View {
         TabView {
             PropertyListView()
                 .tabItem {
-                    Label("Properties", systemImage: "house")
+                    Label("Properties", systemImage: "house.fill")
+                }
+
+            CollaborationTabView()
+                .tabItem {
+                    Label("Team", systemImage: "person.2.fill")
                 }
 
             SettingsView()
                 .tabItem {
-                    Label("Settings", systemImage: "gear")
+                    Label("Settings", systemImage: "gearshape.fill")
                 }
         }
+        .tint(.blue)
     }
 }

@@ -28,6 +28,8 @@ class Property(SQLModel, table=True):
     bedrooms: int = Field(ge=0)
     asking_price: Decimal = Field(max_digits=12, decimal_places=2)
     status: PropertyStatus = Field(default=PropertyStatus.watching)
+    days_on_market: Optional[int] = Field(default=None, ge=0)
+    listed_at: Optional[datetime] = Field(default=None)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

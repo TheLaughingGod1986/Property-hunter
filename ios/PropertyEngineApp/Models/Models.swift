@@ -59,6 +59,7 @@ struct PropertyCreateRequest: Codable {
     let bedrooms: Int
     let askingPrice: String
     let status: String
+    let daysOnMarket: Int?
     let monthlyRentOverride: String?
     let estimatedValueOverride: String?
 }
@@ -70,6 +71,7 @@ struct PropertyUpdateRequest: Codable {
     let bedrooms: Int?
     let askingPrice: String?
     let status: String?
+    let daysOnMarket: Int?
     let monthlyRentOverride: String?
     let estimatedValueOverride: String?
 }
@@ -83,6 +85,8 @@ struct PropertyResponse: Codable, Identifiable {
     let bedrooms: Int
     let askingPrice: String
     let status: PropertyStatus
+    let daysOnMarket: Int?
+    let listedAt: String?
     let createdAt: String
     let updatedAt: String
     let latestAnalysis: AnalysisSnapshotResponse?
@@ -97,11 +101,23 @@ struct PropertyResponse: Codable, Identifiable {
     var displayAddress: String {
         addressLine ?? postcode
     }
+
+    var daysOnMarketLabel: String? {
+        guard let days = daysOnMarket else { return nil }
+        return days == 1 ? "1 day on market" : "\(days) days on market"
+    }
+
+    /// True if the property has been on the market a long time (potential negotiation lever)
+    var isLongOnMarket: Bool {
+        guard let days = daysOnMarket else { return false }
+        return days >= 90
+    }
 }
 
 struct PropertyListResponse: Codable {
     let properties: [PropertyResponse]
     let total: Int
+    let bestPropertyId: String?
 }
 
 // MARK: - Analysis

@@ -74,6 +74,8 @@ async def create_property(
         bedrooms=body.bedrooms,
         asking_price=body.asking_price,
         status=body.status,
+        days_on_market=body.days_on_market,
+        listed_at=body.listed_at,
     )
     session.add(prop)
     await session.commit()
@@ -107,11 +109,21 @@ async def list_properties(
     total = count_result.scalar_one()
 
     items = []
+    best_property_id = None
+    best_score = -1.0
     for prop in properties:
         snapshot = await _get_latest_snapshot(prop.id, session)
-        items.append(_build_response(prop, snapshot))
+        item = _build_response(prop, snapshot)
+        items.append(item)
+        if snapshot and float(snapshot.investment_score) > best_score:
+            best_score = float(snapshot.investment_score)
+            best_property_id = prop.id
 
-    return PropertyListResponse(properties=items, total=total)
+    return PropertyListResponse(
+        properties=items,
+        total=total,
+        best_property_id=best_property_id if best_score > 0 else None,
+    )
 
 
 @router.get("/{property_id}", response_model=PropertyResponse)
