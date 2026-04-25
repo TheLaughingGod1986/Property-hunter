@@ -1,0 +1,537 @@
+diff --git a/backend/app/api/router.py b/backend/app/api/router.py
+index 29c7d04..5ade570 100644
+--- a/backend/app/api/router.py
++++ b/backend/app/api/router.py
+@@ -10,9 +10,11 @@ from app.api.photos import router as photos_router
+ from app.api.properties import router as properties_router
+ from app.api.ratings import router as ratings_router
+ from app.api.subscriptions import router as subscriptions_router
++from app.api.usage import router as usage_router
+ 
+ api_router = APIRouter()
+ api_router.include_router(auth_router)
++api_router.include_router(usage_router)
+ api_router.include_router(properties_router)
+ api_router.include_router(subscriptions_router)
+ api_router.include_router(export_router)
+diff --git a/backend/app/api/usage.py b/backend/app/api/usage.py
+new file mode 100644
+index 0000000..41f39e4
+--- /dev/null
++++ b/backend/app/api/usage.py
+@@ -0,0 +1,38 @@
++"""User usage and subscription-status endpoint."""
++
++from fastapi import APIRouter, Depends
++from sqlalchemy.ext.asyncio import AsyncSession
++from sqlmodel import func, select
++
++from app.core.config import get_settings
++from app.core.deps import get_current_user
++from app.db.session import get_session
++from app.models.property import Property
++from app.models.user import SubscriptionTier, User
++from app.schemas.subscription import UsageResponse
++
++router = APIRouter(prefix="/me", tags=["me"])
++settings = get_settings()
++
++
++@router.get("/usage", response_model=UsageResponse)
++async def get_usage(
++    user: User = Depends(get_current_user),
++    session: AsyncSession = Depends(get_session),
++):
++    """Return subscription tier and property slot usage for the current user."""
++    result = await session.execute(
++        select(func.count()).select_from(Property).where(Property.user_id == user.id)
++    )
++    count = result.scalar_one()
++
++    is_paid = user.subscription_tier == SubscriptionTier.paid
++    limit = None if is_paid else settings.free_max_properties
++    remaining = None if is_paid else max(0, settings.free_max_properties - count)
++
++    return UsageResponse(
++        subscription_tier=user.subscription_tier.value,
++        property_count=count,
++        property_limit=limit,
++        properties_remaining=remaining,
++    )
+diff --git a/backend/app/schemas/subscription.py b/backend/app/schemas/subscription.py
+index 4da41ee..40e801e 100644
+--- a/backend/app/schemas/subscription.py
++++ b/backend/app/schemas/subscription.py
+@@ -31,3 +31,10 @@ class CheckoutResponse(BaseModel):
+ 
+ class CustomerPortalResponse(BaseModel):
+     portal_url: str
++
++
++class UsageResponse(BaseModel):
++    subscription_tier: str
++    property_count: int
++    property_limit: int | None  # None = unlimited (paid tier)
++    properties_remaining: int | None  # None = unlimited (paid tier)
+diff --git a/backend/tests/test_usage.py b/backend/tests/test_usage.py
+new file mode 100644
+index 0000000..9090576
+--- /dev/null
++++ b/backend/tests/test_usage.py
+@@ -0,0 +1,161 @@
++"""Tests for GET /api/v1/me/usage.
++
++State coverage:
++  trial_available  — free user, property_count < free_max_properties
++  trial_near_limit — free user, property_count == free_max_properties - 1
++  trial_complete   — free user, property_count == free_max_properties
++  paid             — paid user, unlimited
++
++Regression assertions:
++  - Response NEVER contains marketing copy ("See the difference",
++    "Your free trial is almost used", "Golden retriever", etc.)
++  - No before/after sample sections surfaced through the API
++  - Unauthenticated request is rejected (401)
++"""
++
++import pytest
++from httpx import AsyncClient
++
++
++PROPERTY_PAYLOAD = {
++    "postcode": "SW1A 1AA",
++    "bedrooms": 2,
++    "asking_price": "250000.00",
++}
++
++FREE_MAX = 3  # mirrors settings.free_max_properties
++
++
++# ---------------------------------------------------------------------------
++# Helpers
++# ---------------------------------------------------------------------------
++
++async def _add_properties(client: AsyncClient, headers: dict, count: int):
++    for i in range(count):
++        resp = await client.post(
++            "/api/v1/properties",
++            json={**PROPERTY_PAYLOAD, "postcode": f"E{i}C 1AA"},
++            headers=headers,
++        )
++        assert resp.status_code == 201
++
++
++# ---------------------------------------------------------------------------
++# Auth guard
++# ---------------------------------------------------------------------------
++
++@pytest.mark.asyncio
++async def test_usage_unauthenticated(client: AsyncClient):
++    # HTTPBearer returns 403 when no Authorization header is supplied
++    resp = await client.get("/api/v1/me/usage")
++    assert resp.status_code == 403
++
++
++# ---------------------------------------------------------------------------
++# trial_available — free tier, slots still open
++# ---------------------------------------------------------------------------
++
++@pytest.mark.asyncio
++async def test_usage_trial_available_zero_properties(client: AsyncClient, auth_headers: dict):
++    resp = await client.get("/api/v1/me/usage", headers=auth_headers)
++    assert resp.status_code == 200
++    data = resp.json()
++
++    assert data["subscription_tier"] == "free"
++    assert data["property_count"] == 0
++    assert data["property_limit"] == FREE_MAX
++    assert data["properties_remaining"] == FREE_MAX
++
++    # No marketing strings in any API response
++    raw = resp.text
++    assert "See the difference" not in raw
++    assert "Your free trial is almost used" not in raw
++    assert "Golden retriever" not in raw
++    assert "Review your first results" not in raw
++    assert "Fix 2 images in seconds" not in raw
++    assert "Saves hours of manual work" not in raw
++    assert "unlock 50 generations" not in raw
++
++
++@pytest.mark.asyncio
++async def test_usage_trial_available_two_properties(client: AsyncClient, auth_headers: dict):
++    await _add_properties(client, auth_headers, 2)
++
++    resp = await client.get("/api/v1/me/usage", headers=auth_headers)
++    assert resp.status_code == 200
++    data = resp.json()
++
++    assert data["subscription_tier"] == "free"
++    assert data["property_count"] == 2
++    assert data["property_limit"] == FREE_MAX
++    assert data["properties_remaining"] == 1  # near limit
++
++
++# ---------------------------------------------------------------------------
++# trial_near_limit — free tier, exactly one slot left
++# ---------------------------------------------------------------------------
++
++@pytest.mark.asyncio
++async def test_usage_trial_near_limit(client: AsyncClient, auth_headers: dict):
++    await _add_properties(client, auth_headers, FREE_MAX - 1)
++
++    resp = await client.get("/api/v1/me/usage", headers=auth_headers)
++    assert resp.status_code == 200
++    data = resp.json()
++
++    assert data["properties_remaining"] == 1
++    assert data["property_count"] == FREE_MAX - 1
++
++
++# ---------------------------------------------------------------------------
++# trial_complete — free user, at the limit
++# ---------------------------------------------------------------------------
++
++@pytest.mark.asyncio
++async def test_usage_trial_complete(client: AsyncClient, auth_headers: dict):
++    await _add_properties(client, auth_headers, FREE_MAX)
++
++    resp = await client.get("/api/v1/me/usage", headers=auth_headers)
++    assert resp.status_code == 200
++    data = resp.json()
++
++    assert data["subscription_tier"] == "free"
++    assert data["property_count"] == FREE_MAX
++    assert data["property_limit"] == FREE_MAX
++    assert data["properties_remaining"] == 0  # at limit — conversion CTA should appear
++
++    # Conversion CTA is signalled by remaining == 0; no marketing section in payload
++    raw = resp.text
++    assert "See the difference" not in raw
++    assert "before/after" not in raw.lower()
++
++
++# ---------------------------------------------------------------------------
++# paid tier — unlimited, no limit fields
++# ---------------------------------------------------------------------------
++
++@pytest.mark.asyncio
++async def test_usage_paid_unlimited(client: AsyncClient, paid_auth_headers: dict):
++    resp = await client.get("/api/v1/me/usage", headers=paid_auth_headers)
++    assert resp.status_code == 200
++    data = resp.json()
++
++    assert data["subscription_tier"] == "paid"
++    assert data["property_count"] == 0
++    assert data["property_limit"] is None       # unlimited
++    assert data["properties_remaining"] is None  # unlimited
++
++
++@pytest.mark.asyncio
++async def test_usage_paid_unlimited_with_properties(client: AsyncClient, paid_auth_headers: dict):
++    # Add more than the free limit — paid tier should report no cap
++    await _add_properties(client, paid_auth_headers, FREE_MAX + 2)
++
++    resp = await client.get("/api/v1/me/usage", headers=paid_auth_headers)
++    assert resp.status_code == 200
++    data = resp.json()
++
++    assert data["subscription_tier"] == "paid"
++    assert data["property_count"] == FREE_MAX + 2
++    assert data["property_limit"] is None
++    assert data["properties_remaining"] is None
+diff --git a/ios/PropertyEngineApp/App/PropertyEngineApp.swift b/ios/PropertyEngineApp/App/PropertyEngineApp.swift
+index b9d4780..3bd04b9 100644
+--- a/ios/PropertyEngineApp/App/PropertyEngineApp.swift
++++ b/ios/PropertyEngineApp/App/PropertyEngineApp.swift
+@@ -10,7 +10,7 @@ struct PropertyEngineApp: App {
+                 MainTabView()
+                     .environmentObject(authManager)
+             } else {
+-                AuthView()
++                LoggedOutDashboardView()
+                     .environmentObject(authManager)
+             }
+         }
+diff --git a/ios/PropertyEngineApp/Models/Models.swift b/ios/PropertyEngineApp/Models/Models.swift
+index 5c57451..9c8fc93 100644
+--- a/ios/PropertyEngineApp/Models/Models.swift
++++ b/ios/PropertyEngineApp/Models/Models.swift
+@@ -154,3 +154,16 @@ struct ScoreDetail: Codable {
+     let weight: Double
+     let detail: String
+ }
++
++// MARK: - Usage
++
++struct UsageResponse: Codable {
++    let subscriptionTier: String
++    let propertyCount: Int
++    let propertyLimit: Int?      // nil = unlimited (paid tier)
++    let propertiesRemaining: Int? // nil = unlimited (paid tier)
++
++    var isPaid: Bool { subscriptionTier == "paid" }
++    var isAtLimit: Bool { propertiesRemaining == 0 }
++    var isNearLimit: Bool { (propertiesRemaining ?? Int.max) == 1 }
++}
+diff --git a/ios/PropertyEngineApp/ViewModels/PropertyViewModel.swift b/ios/PropertyEngineApp/ViewModels/PropertyViewModel.swift
+index dfb01d7..ac32e4f 100644
+--- a/ios/PropertyEngineApp/ViewModels/PropertyViewModel.swift
++++ b/ios/PropertyEngineApp/ViewModels/PropertyViewModel.swift
+@@ -4,6 +4,7 @@ import SwiftUI
+ @MainActor
+ class PropertyViewModel: ObservableObject {
+     @Published var properties: [PropertyResponse] = []
++    @Published var usage: UsageResponse?
+     @Published var isLoading = false
+     @Published var errorMessage: String?
+     @Published var statusFilter: PropertyStatus?
+@@ -28,6 +29,14 @@ class PropertyViewModel: ObservableObject {
+         isLoading = false
+     }
+ 
++    func loadUsage() async {
++        do {
++            usage = try await api.get(path: "/me/usage")
++        } catch {
++            // Non-critical — usage display degrades silently
++        }
++    }
++
+     func createProperty(
+         url: String?,
+         addressLine: String?,
+diff --git a/ios/PropertyEngineApp/Views/AuthView.swift b/ios/PropertyEngineApp/Views/AuthView.swift
+index 779e310..6f5123d 100644
+--- a/ios/PropertyEngineApp/Views/AuthView.swift
++++ b/ios/PropertyEngineApp/Views/AuthView.swift
+@@ -1,31 +1,42 @@
+ import SwiftUI
+ 
++enum AuthMode {
++    case signIn, register
++}
++
+ struct AuthView: View {
+     @EnvironmentObject var authManager: AuthManager
+-    @State private var isRegistering = false
++    @Environment(\.dismiss) var dismiss
++
++    var initialMode: AuthMode = .signIn
++
++    @State private var isRegistering: Bool
+     @State private var email = ""
+     @State private var password = ""
+ 
++    init(initialMode: AuthMode = .signIn) {
++        self.initialMode = initialMode
++        _isRegistering = State(initialValue: initialMode == .register)
++    }
++
+     var body: some View {
+         NavigationStack {
+             VStack(spacing: 24) {
+                 Spacer()
+ 
+-                // Logo area
+                 VStack(spacing: 8) {
+                     Image(systemName: "building.2")
+                         .font(.system(size: 60))
+                         .foregroundStyle(.blue)
+                     Text("Property Engine")
+                         .font(.largeTitle.bold())
+-                    Text("Investment Decision Platform")
++                    Text(isRegistering ? "Create your free account" : "Welcome back")
+                         .font(.subheadline)
+                         .foregroundStyle(.secondary)
+                 }
+ 
+                 Spacer()
+ 
+-                // Form
+                 VStack(spacing: 16) {
+                     TextField("Email", text: $email)
+                         .textContentType(.emailAddress)
+@@ -73,6 +84,12 @@ struct AuthView: View {
+ 
+                 Spacer()
+             }
++            .navigationBarTitleDisplayMode(.inline)
++            .toolbar {
++                ToolbarItem(placement: .cancellationAction) {
++                    Button("Cancel") { dismiss() }
++                }
++            }
+         }
+     }
+ }
+diff --git a/ios/PropertyEngineApp/Views/LoggedOutDashboardView.swift b/ios/PropertyEngineApp/Views/LoggedOutDashboardView.swift
+new file mode 100644
+index 0000000..97e986d
+--- /dev/null
++++ b/ios/PropertyEngineApp/Views/LoggedOutDashboardView.swift
+@@ -0,0 +1,92 @@
++import SwiftUI
++
++struct LoggedOutDashboardView: View {
++    @State private var showingAuth = false
++    @State private var startRegistering = false
++
++    var body: some View {
++        NavigationStack {
++            VStack(spacing: 0) {
++                // App header
++                VStack(spacing: 8) {
++                    Image(systemName: "building.2.crop.circle")
++                        .font(.system(size: 56))
++                        .foregroundStyle(.blue)
++                    Text("Property Engine")
++                        .font(.largeTitle.bold())
++                    Text("UK Property Investment Decisions")
++                        .font(.subheadline)
++                        .foregroundStyle(.secondary)
++                }
++                .padding(.top, 48)
++                .padding(.bottom, 32)
++
++                // Free tier info card — what a free account gives you
++                freeTierCard
++                    .padding(.horizontal, 24)
++
++                Spacer()
++
++                // Primary and secondary CTAs
++                VStack(spacing: 12) {
++                    Button {
++                        startRegistering = false
++                        showingAuth = true
++                    } label: {
++                        Text("Sign In")
++                            .frame(maxWidth: .infinity)
++                    }
++                    .buttonStyle(.borderedProminent)
++                    .controlSize(.large)
++
++                    Button {
++                        startRegistering = true
++                        showingAuth = true
++                    } label: {
++                        Text("Create Free Account")
++                            .frame(maxWidth: .infinity)
++                    }
++                    .buttonStyle(.bordered)
++                    .controlSize(.large)
++                }
++                .padding(.horizontal, 24)
++                .padding(.bottom, 40)
++            }
++        }
++        .sheet(isPresented: $showingAuth) {
++            AuthView(initialMode: startRegistering ? .register : .signIn)
++        }
++    }
++
++    private var freeTierCard: some View {
++        VStack(alignment: .leading, spacing: 16) {
++            Text("Free account includes")
++                .font(.headline)
++
++            VStack(alignment: .leading, spacing: 10) {
++                TierFeatureRow(icon: "house.fill", text: "Analyse up to 3 properties")
++                TierFeatureRow(icon: "chart.bar.fill", text: "Investment scoring & yield analysis")
++                TierFeatureRow(icon: "mappin.circle.fill", text: "Postcode & area data")
++                TierFeatureRow(icon: "arrow.up.right.circle.fill", text: "Upgrade anytime for unlimited deals")
++            }
++        }
++        .padding(20)
++        .background(Color(.systemGray6))
++        .clipShape(RoundedRectangle(cornerRadius: 12))
++    }
++}
++
++private struct TierFeatureRow: View {
++    let icon: String
++    let text: String
++
++    var body: some View {
++        HStack(spacing: 10) {
++            Image(systemName: icon)
++                .foregroundStyle(.blue)
++                .frame(width: 22)
++            Text(text)
++                .font(.subheadline)
++        }
++    }
++}
+diff --git a/ios/PropertyEngineApp/Views/PropertyListView.swift b/ios/PropertyEngineApp/Views/PropertyListView.swift
+index dd36247..d3a6a29 100644
+--- a/ios/PropertyEngineApp/Views/PropertyListView.swift
++++ b/ios/PropertyEngineApp/Views/PropertyListView.swift
+@@ -3,10 +3,16 @@ import SwiftUI
+ struct PropertyListView: View {
+     @StateObject private var viewModel = PropertyViewModel()
+     @State private var showingAddSheet = false
++    @State private var showingPaywall = false
+ 
+     var body: some View {
+         NavigationStack {
+             VStack(spacing: 0) {
++                // Free-tier slot indicator — shown only when approaching or at limit
++                if let usage = viewModel.usage, !usage.isPaid {
++                    FreeTierBanner(usage: usage, onUpgrade: { showingPaywall = true })
++                }
++
+                 // Status filter
+                 ScrollView(.horizontal, showsIndicators: false) {
+                     HStack(spacing: 8) {
+@@ -72,16 +78,50 @@ struct PropertyListView: View {
+             .sheet(isPresented: $showingAddSheet) {
+                 AddPropertyView(viewModel: viewModel, isPresented: $showingAddSheet)
+             }
++            .sheet(isPresented: $showingPaywall) {
++                PaywallView()
++            }
+             .task {
+                 await viewModel.loadProperties()
++                await viewModel.loadUsage()
+             }
+             .refreshable {
+                 await viewModel.loadProperties()
++                await viewModel.loadUsage()
+             }
+         }
+     }
+ }
+ 
++struct FreeTierBanner: View {
++    let usage: UsageResponse
++    let onUpgrade: () -> Void
++
++    var body: some View {
++        // Only render when at or near the limit
++        guard usage.isAtLimit || usage.isNearLimit else { return AnyView(EmptyView()) }
++        return AnyView(
++            HStack {
++                Image(systemName: usage.isAtLimit ? "exclamationmark.circle" : "info.circle")
++                    .foregroundStyle(usage.isAtLimit ? .orange : .blue)
++                if usage.isAtLimit {
++                    Text("Free tier limit reached — \(usage.propertyCount)/\(usage.propertyLimit ?? 0) properties")
++                        .font(.caption)
++                } else {
++                    Text("\(usage.propertiesRemaining ?? 0) free slot remaining")
++                        .font(.caption)
++                }
++                Spacer()
++                Button("Upgrade", action: onUpgrade)
++                    .font(.caption.bold())
++            }
++            .padding(.horizontal, 16)
++            .padding(.vertical, 8)
++            .background(Color(.systemGray6))
++        )
++    }
++}
++
+ struct FilterChip: View {
+     let title: String
+     let isSelected: Bool
