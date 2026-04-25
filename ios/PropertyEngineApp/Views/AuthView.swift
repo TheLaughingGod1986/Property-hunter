@@ -1,31 +1,42 @@
 import SwiftUI
 
+enum AuthMode {
+    case signIn, register
+}
+
 struct AuthView: View {
     @EnvironmentObject var authManager: AuthManager
-    @State private var isRegistering = false
+    @Environment(\.dismiss) var dismiss
+
+    var initialMode: AuthMode = .signIn
+
+    @State private var isRegistering: Bool
     @State private var email = ""
     @State private var password = ""
+
+    init(initialMode: AuthMode = .signIn) {
+        self.initialMode = initialMode
+        _isRegistering = State(initialValue: initialMode == .register)
+    }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 24) {
                 Spacer()
 
-                // Logo area
                 VStack(spacing: 8) {
                     Image(systemName: "building.2")
                         .font(.system(size: 60))
                         .foregroundStyle(.blue)
                     Text("Property Engine")
                         .font(.largeTitle.bold())
-                    Text("Investment Decision Platform")
+                    Text(isRegistering ? "Create your free account" : "Welcome back")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
 
                 Spacer()
 
-                // Form
                 VStack(spacing: 16) {
                     TextField("Email", text: $email)
                         .textContentType(.emailAddress)
@@ -72,6 +83,12 @@ struct AuthView: View {
                 .padding(.horizontal, 32)
 
                 Spacer()
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
             }
         }
     }

@@ -10,7 +10,7 @@ struct PropertyEngineApp: App {
                 MainTabView()
                     .environmentObject(authManager)
             } else {
-                AuthView()
+                LoggedOutDashboardView()
                     .environmentObject(authManager)
             }
         }

@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor
 class PropertyViewModel: ObservableObject {
     @Published var properties: [PropertyResponse] = []
+    @Published var usage: UsageResponse?
     @Published var isLoading = false
     @Published var errorMessage: String?
     @Published var statusFilter: PropertyStatus?
@@ -26,6 +27,14 @@ class PropertyViewModel: ObservableObject {
             errorMessage = error.localizedDescription
         }
         isLoading = false
+    }
+
+    func loadUsage() async {
+        do {
+            usage = try await api.get(path: "/me/usage")
+        } catch {
+            // Non-critical — usage display degrades silently
+        }
     }
 
     func createProperty(

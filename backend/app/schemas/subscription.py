@@ -31,3 +31,10 @@ class CheckoutResponse(BaseModel):
 
 class CustomerPortalResponse(BaseModel):
     portal_url: str
+
+
+class UsageResponse(BaseModel):
+    subscription_tier: str
+    property_count: int
+    property_limit: int | None  # None = unlimited (paid tier)
+    properties_remaining: int | None  # None = unlimited (paid tier)

@@ -154,3 +154,16 @@ struct ScoreDetail: Codable {
     let weight: Double
     let detail: String
 }
+
+// MARK: - Usage
+
+struct UsageResponse: Codable {
+    let subscriptionTier: String
+    let propertyCount: Int
+    let propertyLimit: Int?      // nil = unlimited (paid tier)
+    let propertiesRemaining: Int? // nil = unlimited (paid tier)
+
+    var isPaid: Bool { subscriptionTier == "paid" }
+    var isAtLimit: Bool { propertiesRemaining == 0 }
+    var isNearLimit: Bool { (propertiesRemaining ?? Int.max) == 1 }
+}

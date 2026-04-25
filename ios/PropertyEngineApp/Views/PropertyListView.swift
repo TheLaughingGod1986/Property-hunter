@@ -3,10 +3,16 @@ import SwiftUI
 struct PropertyListView: View {
     @StateObject private var viewModel = PropertyViewModel()
     @State private var showingAddSheet = false
+    @State private var showingPaywall = false
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                // Free-tier slot indicator — shown only when approaching or at limit
+                if let usage = viewModel.usage, !usage.isPaid {
+                    FreeTierBanner(usage: usage, onUpgrade: { showingPaywall = true })
+                }
+
                 // Status filter
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -72,13 +78,47 @@ struct PropertyListView: View {
             .sheet(isPresented: $showingAddSheet) {
                 AddPropertyView(viewModel: viewModel, isPresented: $showingAddSheet)
             }
+            .sheet(isPresented: $showingPaywall) {
+                PaywallView()
+            }
             .task {
                 await viewModel.loadProperties()
+                await viewModel.loadUsage()
             }
             .refreshable {
                 await viewModel.loadProperties()
+                await viewModel.loadUsage()
             }
         }
+    }
+}
+
+struct FreeTierBanner: View {
+    let usage: UsageResponse
+    let onUpgrade: () -> Void
+
+    var body: some View {
+        // Only render when at or near the limit
+        guard usage.isAtLimit || usage.isNearLimit else { return AnyView(EmptyView()) }
+        return AnyView(
+            HStack {
+                Image(systemName: usage.isAtLimit ? "exclamationmark.circle" : "info.circle")
+                    .foregroundStyle(usage.isAtLimit ? .orange : .blue)
+                if usage.isAtLimit {
+                    Text("Free tier limit reached — \(usage.propertyCount)/\(usage.propertyLimit ?? 0) properties")
+                        .font(.caption)
+                } else {
+                    Text("\(usage.propertiesRemaining ?? 0) free slot remaining")
+                        .font(.caption)
+                }
+                Spacer()
+                Button("Upgrade", action: onUpgrade)
+                    .font(.caption.bold())
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color(.systemGray6))
+        )
     }
 }
 
