@@ -1,31 +1,39 @@
 import SwiftUI
 
-struct AuthView: View {
+/// Login / register form, presented as a sheet from LoggedOutDashboardView.
+struct AuthSheetView: View {
     @EnvironmentObject var authManager: AuthManager
-    @State private var isRegistering = false
+    @Environment(\.dismiss) var dismiss
+
+    let mode: AuthMode
+
+    @State private var isRegistering: Bool
     @State private var email = ""
     @State private var password = ""
+
+    init(mode: AuthMode) {
+        self.mode = mode
+        _isRegistering = State(initialValue: mode == .register)
+    }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 24) {
                 Spacer()
 
-                // Logo area
                 VStack(spacing: 8) {
                     Image(systemName: "building.2")
                         .font(.system(size: 60))
                         .foregroundStyle(.blue)
                     Text("Property Engine")
                         .font(.largeTitle.bold())
-                    Text("Investment Decision Platform")
+                    Text(isRegistering ? "Create your free account" : "Welcome back")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
 
                 Spacer()
 
-                // Form
                 VStack(spacing: 16) {
                     TextField("Email", text: $email)
                         .textContentType(.emailAddress)
@@ -41,6 +49,7 @@ struct AuthView: View {
                         Text(error)
                             .font(.caption)
                             .foregroundStyle(.red)
+                            .accessibilityIdentifier("auth-error")
                     }
 
                     Button {
@@ -62,6 +71,7 @@ struct AuthView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(email.isEmpty || password.isEmpty || authManager.isLoading)
+                    .accessibilityIdentifier("auth-submit")
 
                     Button(isRegistering ? "Already have an account? Sign In" : "Don't have an account? Register") {
                         isRegistering.toggle()
@@ -72,6 +82,15 @@ struct AuthView: View {
                 .padding(.horizontal, 32)
 
                 Spacer()
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        authManager.errorMessage = nil
+                        dismiss()
+                    }
+                }
             }
         }
     }

@@ -10,7 +10,9 @@ struct PropertyEngineApp: App {
                 MainTabView()
                     .environmentObject(authManager)
             } else {
-                AuthView()
+                // Logged-out render path: clean dashboard, no marketing sections.
+                // PaywallView is only reachable from SettingsView once authenticated.
+                LoggedOutDashboardView()
                     .environmentObject(authManager)
             }
         }
